@@ -1,0 +1,82 @@
+name: AWS 자격증 할인 알림
+
+on:
+  schedule:
+    # 한국 시간 오전 7시 (UTC 22시)
+    - cron: '0 22 * * *'
+  workflow_dispatch: # 수동 실행 허용
+
+jobs:
+  check-discounts:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Create logs directory
+      run: mkdir -p logs
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Run discount check
+      env:
+        PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: python main.py
+
+    - name: Upload logs
+      if: always()
+      uses: actions/upload-artifact@v3
+      with:
+        name: logs
+        path: logs/
+
+    - name: Commit history updates
+      if: success()
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add data/discount_history.json
+        git diff --staged --quiet || git commit -m "Update discount history - $(date +'%Y-%m-%d %H:%M:%S')"
+        git push
+
+    - name: Create issue on failure
+      if: failure()
+      uses: actions/github-script@v6
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        script: |
+          const title = `자격증 할인 검색 실패 - ${new Date().toISOString().split('T')[0]}`;
+          const body = `
+          ## 오류 발생
+
+          **시간:** ${new Date().toISOString()}
+          **워크플로우:** ${context.workflow}
+          **실행 ID:** ${context.runId}
+
+          자격증 할인 정보 검색 중 오류가 발생했습니다.
+
+          [실행 로그 확인](${context.payload.repository.html_url}/actions/runs/${context.runId})
+
+          이 이슈는 자동으로 생성되었습니다.
+          `;
+
+          github.rest.issues.create({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            title: title,
+            body: body,
+            labels: ['bug', 'auto-generated']
+          });

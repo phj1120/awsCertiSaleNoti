@@ -1,0 +1,18 @@
+{
+  "email_recipients": [
+    "your-email@example.com"
+  ],
+  "smtp_server": "smtp.gmail.com",
+  "smtp_port": 587,
+  "sender_name": "AWS 자격증 할인 알리미",
+  "certifications_file": "docs/자격증 목록.csv",
+  "history_file": "data/discount_history.json",
+  "log_level": "INFO",
+  "search_queries": {
+    "aws": "{cert_name} 할인 이벤트 프로모션 2025",
+    "oracle": "{cert_name} 할인 응시료 이벤트 2025",
+    "pmp": "PMP 자격증 할인 응시료 2025",
+    "korean_certs": "{cert_name} 응시료 할인 2025",
+    "google_cloud": "Google Cloud {cert_name} 할인 2025"
+  }
+}
